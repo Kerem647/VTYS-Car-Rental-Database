@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>VTYS Araç Kiralama</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/semantic-ui@2.5.0/dist/semantic.min.css" />
+    <style>
+        body {
+            background-color: #f4f5f7;
+            padding-top: 1.25rem;
+            padding-bottom: 3rem;
+        }
+        .hidden-view {
+            display: none !important;
+        }
+        .page-container {
+            max-width: 1220px;
+            margin: 0 auto;
+            padding: 0 1rem;
+        }
+        .login-wrapper {
+            max-width: 460px;
+            margin: 4.5rem auto 0 auto;
+            padding: 0 1rem;
+        }
+        .price-label {
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: #1b1c1d;
+            display: block;
+        }
+        .total-price-sub {
+            font-size: 0.85rem;
+            color: #555;
+            display: block;
+            margin-top: 0.15rem;
+        }
+        .list-toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.75rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 1px solid rgba(34, 36, 38, 0.12);
+        }
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.55);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            padding: 1rem;
+        }
+        .modal-box {
+            background: #fff;
+            border-radius: 6px;
+            width: 100%;
+            max-width: 780px;
+            max-height: 85vh;
+            overflow-y: auto;
+            padding: 1.5rem;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+        }
+    </style>
+</head>
+<body>
+
+<!-- ==================== 1. LOGIN & KAYIT EKRANI ==================== -->
+<div id="loginView" class="login-wrapper">
+    <div class="ui segment padded">
+        <h2 class="ui center aligned header" id="authTitle">
+            VTYS Araç Kiralama Giriş
+            <div class="sub header" id="authSubtitle">Devam etmek için kullanıcı bilgilerinizi girin</div>
+        </h2>
+
+        <!-- Giriş Formu -->
+        <form id="loginForm" class="ui form">
+            <div class="field">
+                <label>Kullanıcı Adı</label>
+                <input type="text" id="loginUsername" placeholder="Örn: user1 veya admin" required />
+            </div>
+            <div class="field">
+                <label>Şifre</label>
+                <input type="password" id="loginPassword" placeholder="Şifreniz" required />
+            </div>
+            <div id="loginError" class="ui negative message hidden-view" style="padding: 0.75rem 1rem;"></div>
+            <button type="submit" class="ui primary fluid button">Giriş Yap</button>
+            <div style="text-align: center; margin-top: 1rem;">
+                <a href="#" onclick="toggleAuthMode(true); return false;">Hesabın yok mu? Kayıt Ol</a>
+            </div>
+        </form>
+
+        <!-- Kayıt Formu (users + customers) -->
+        <form id="registerForm" class="ui form hidden-view">
+            <div class="two fields">
+                <div class="field">
+                    <label>Kullanıcı Adı</label>
+                    <input type="text" id="regUsername" placeholder="Örn: ahmet34" required />
+                </div>
+                <div class="field">
+                    <label>Şifre</label>
+                    <input type="password" id="regPassword" placeholder="Şifre belirleyin" required />
+                </div>
+            </div>
+            <div class="field">
+                <label>Ad Soyad</label>
+                <input type="text" id="regFullName" placeholder="Örn: Ahmet Yılmaz" required />
+            </div>
+            <div class="field">
+                <label>E-posta</label>
+                <input type="email" id="regEmail" placeholder="Örn: ahmet@example.com" required />
+            </div>
+            <div class="two fields">
+                <div class="field">
+                    <label>Telefon</label>
+                    <input type="text" id="regPhone" placeholder="Örn: 05551234567" required />
+                </div>
+                <div class="field">
+                    <label>Ehliyet No</label>
+                    <input type="text" id="regLicenseNo" placeholder="Örn: B123456" required />
+                </div>
+            </div>
+            <div id="registerError" class="ui negative message hidden-view" style="padding: 0.75rem 1rem;"></div>
+            <div id="registerSuccess" class="ui positive message hidden-view" style="padding: 0.75rem 1rem;"></div>
+            <button type="submit" class="ui positive fluid button">Hesap Oluştur</button>
+            <div style="text-align: center; margin-top: 1rem;">
+                <a href="#" onclick="toggleAuthMode(false); return false;">Zaten hesabın var mı? Giriş Yap</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ==================== 2. USER EKRANI ==================== -->
+<div id="userView" class="page-container hidden-view">
+    <div class="ui menu">
+        <div class="header item">VTYS Araç Kiralama</div>
+        <a class="active item" href="#liste" onclick="return false;">Araç Listesi</a>
+        <a class="item" href="#tavsiye" onclick="return false;">Tavsiye Edilen Arabalar</a>
+        <a class="item" href="#kosullar" onclick="return false;">Kiralama Koşulları</a>
+        <div class="right menu">
+            <div class="item">
+                <span id="userWelcomeLabel" style="margin-right: 0.75rem; color: #555;"></span>
+                <button type="button" class="ui compact primary basic button" onclick="openProfileModal()">
+                    Profil
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="ui stackable grid">
+        <!-- Sol Detaylı Filtre Bölümü (User) -->
+        <div class="five wide column">
+            <div class="ui segment">
+                <h3 class="ui dividing header">Filtreler</h3>
+                <form class="ui form" onsubmit="return false;">
+                    <div class="field">
+                        <label>Marka, Model veya Plaka Ara</label>
+                        <input type="text" id="u_searchQuery" placeholder="Örn: Polo, Civic, 34CC..." />
+                    </div>
+                    <div class="two fields">
+                        <div class="field">
+                            <label>Alış Tarihi</label>
+                            <input type="date" id="u_pickupDate" value="2026-12-12" />
+                        </div>
+                        <div class="field">
+                            <label>İade Tarihi</label>
+                            <input type="date" id="u_dropoffDate" value="2026-12-15" />
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label>Kategori</label>
+                        <select id="u_categoryFilter" class="ui dropdown">
+                            <option value="">Tümü</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>Marka</label>
+                        <select id="u_brandFilter" class="ui dropdown">
+                            <option value="">Tümü</option>
+                        </select>
+                    </div>
+                    <div class="two fields">
+                        <div class="field">
+                            <label>Min. Model Yılı</label>
+                            <input type="number" id="u_minYearFilter" placeholder="Örn: 2019" min="1990" max="2030" />
+                        </div>
+                        <div class="field">
+                            <label>Maks. Model Yılı</label>
+                            <input type="number" id="u_maxYearFilter" placeholder="Örn: 2026" min="1990" max="2030" />
+                        </div>
+                    </div>
+                    <div class="two fields">
+                        <div class="field">
+                            <label>Min. Günlük Fiyat</label>
+                            <input type="number" id="u_minPriceFilter" placeholder="TL" min="0" step="50" />
+                        </div>
+                        <div class="field">
+                            <label>Maks. Günlük Fiyat</label>
+                            <input type="number" id="u_maxPriceFilter" placeholder="TL" min="0" step="50" />
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label>Durum</label>
+                        <select id="u_statusFilter" class="ui dropdown">
+                            <option value="">Tümü</option>
+                            <option value="AVAILABLE">Müsait</option>
+                            <option value="RENTED">Kirada</option>
+                            <option value="MAINTENANCE">Bakımda</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>Sıralama</label>
+                        <select id="u_sortFilter" class="ui dropdown">
+                            <option value="default">Varsayılan</option>
+                            <option value="priceAsc">Fiyat: Düşükten Yükseğe</option>
+                            <option value="priceDesc">Fiyat: Yüksekten Düşüğe</option>
+                            <option value="yearDesc">Model Yılı: Yeniden Eskiye</option>
+                            <option value="yearAsc">Model Yılı: Eskiden Yeniye</option>
+                            <option value="modelAsc">Model: A - Z</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <div class="ui checkbox">
+                            <input type="checkbox" id="u_onlyAvailable" />
+                            <label for="u_onlyAvailable">Sadece seçili tarihlerde müsait araçlar</label>
+                        </div>
+                    </div>
+                    <button type="button" id="u_resetBtn" class="ui basic fluid button">Filtreleri Temizle</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Sağ Araç Listeleme Alanı (User) -->
+        <div class="eleven wide column">
+            <div class="ui segment">
+                <div class="list-toolbar">
+                    <h3 class="ui header" style="margin: 0;">
+                        Araçlar
+                        <div class="sub header" id="u_rentalDaysInfo">Kiralama süresi: 3 gün</div>
+                    </h3>
+                    <span class="ui label" id="u_resultCount">0 araç</span>
+                </div>
+                <div class="ui divided items" id="u_vehicleList"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== 3. ADMIN EKRANI ==================== -->
+<div id="adminView" class="page-container hidden-view">
+    <div class="ui inverted menu">
+        <div class="header item">VTYS Araç Kiralama — Admin Paneli</div>
+        <a class="active item" href="#admin-liste" onclick="return false;">Filo Yönetimi</a>
+        <div class="right menu">
+            <div class="item">
+                <span id="adminWelcomeLabel" style="margin-right: 0.75rem; color: #ddd;"></span>
+                <button type="button" class="ui compact red button" onclick="logout()">
+                    Çıkış Yap
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="ui stackable grid">
+        <!-- Sol Detaylı Filtre Bölümü (Admin) -->
+        <div class="five wide column">
+            <div class="ui segment">
+                <h3 class="ui dividing header">SQL Filtreleri</h3>
+                <form class="ui form" onsubmit="return false;">
+                    <div class="field">
+                        <label>Marka, Model veya Plaka Ara</label>
+                        <input type="text" id="a_searchQuery" placeholder="Örn: Polo, Civic, 34CC..." />
+                    </div>
+                    <div class="field">
+                        <label>Kategori</label>
+                        <select id="a_categoryFilter" class="ui dropdown">
+                            <option value="">Tümü</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>Marka</label>
+                        <select id="a_brandFilter" class="ui dropdown">
+                            <option value="">Tümü</option>
+                        </select>
+                    </div>
+                    <div class="two fields">
+                        <div class="field">
+                            <label>Min. Model Yılı</label>
+                            <input type="number" id="a_minYearFilter" placeholder="Örn: 2019" min="1990" max="2030" />
+                        </div>
+                        <div class="field">
+                            <label>Maks. Model Yılı</label>
+                            <input type="number" id="a_maxYearFilter" placeholder="Örn: 2026" min="1990" max="2030" />
+                        </div>
+                    </div>
+                    <div class="two fields">
+                        <div class="field">
+                            <label>Min. Günlük Fiyat</label>
+                            <input type="number" id="a_minPriceFilter" placeholder="TL" min="0" step="50" />
+                        </div>
+                        <div class="field">
+                            <label>Maks. Günlük Fiyat</label>
+                            <input type="number" id="a_maxPriceFilter" placeholder="TL" min="0" step="50" />
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label>Durum</label>
+                        <select id="a_statusFilter" class="ui dropdown">
+                            <option value="">Tümü</option>
+                            <option value="AVAILABLE">Müsait</option>
+                            <option value="RENTED">Kirada</option>
+                            <option value="MAINTENANCE">Bakımda</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>Sıralama</label>
+                        <select id="a_sortFilter" class="ui dropdown">
+                            <option value="default">Varsayılan</option>
+                            <option value="priceAsc">Fiyat: Düşükten Yükseğe</option>
+                            <option value="priceDesc">Fiyat: Yüksekten Düşüğe</option>
+                            <option value="yearDesc">Model Yılı: Yeniden Eskiye</option>
+                            <option value="yearAsc">Model Yılı: Eskiden Yeniye</option>
+                            <option value="modelAsc">Model: A - Z</option>
+                        </select>
+                    </div>
+                    <button type="button" id="a_resetBtn" class="ui basic fluid button">Filtreleri Temizle</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Sağ Filo Yönetim Alanı (Admin) -->
+        <div class="eleven wide column">
+            <!-- Yeni Araç Ekleme Formu -->
+            <div class="ui segment">
+                <div class="list-toolbar" style="margin-bottom: 0; border-bottom: none; padding-bottom: 0;">
+                    <h3 class="ui header" style="margin: 0;">Yeni Araç Ekle</h3>
+                    <button type="button" class="ui compact positive button" onclick="toggleAddVehicleForm()">
+                        + Formu Aç / Kapat
+                    </button>
+                </div>
+                <form id="addVehicleForm" class="ui form hidden-view" style="margin-top: 1rem; padding-top: 1rem; border-top: 1px solid rgba(34,36,38,0.12);">
+                    <div class="three fields">
+                        <div class="field">
+                            <label>Kategori</label>
+                            <select id="newCategoryId" required></select>
+                        </div>
+                        <div class="field">
+                            <label>Marka</label>
+                            <input type="text" id="newBrand" placeholder="Örn: Renault" required />
+                        </div>
+                        <div class="field">
+                            <label>Model</label>
+                            <input type="text" id="newModel" placeholder="Örn: Clio" required />
+                        </div>
+                    </div>
+                    <div class="four fields">
+                        <div class="field">
+                            <label>Model Yılı</label>
+                            <input type="number" id="newModelYear" value="2024" min="1990" max="2030" required />
+                        </div>
+                        <div class="field">
+                            <label>Plaka</label>
+                            <input type="text" id="newLicensePlate" placeholder="Örn: 34ABC123" required />
+                        </div>
+                        <div class="field">
+                            <label>Günlük Fiyat (TL)</label>
+                            <input type="number" id="newDailyPrice" min="0" step="50" placeholder="1500" required />
+                        </div>
+                        <div class="field">
+                            <label>Durum</label>
+                            <select id="newStatus">
+                                <option value="AVAILABLE">Müsait (AVAILABLE)</option>
+                                <option value="MAINTENANCE">Bakımda (MAINTENANCE)</option>
+                                <option value="RENTED">Kirada (RENTED)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <button type="submit" class="ui positive button">Aracı Kaydet</button>
+                </form>
+            </div>
+
+            <!-- Araç Listesi (Silme Butonlu) -->
+            <div class="ui segment">
+                <div class="list-toolbar">
+                    <h3 class="ui header" style="margin: 0;">Kayıtlı Araçlar</h3>
+                    <span class="ui label" id="a_resultCount">0 araç</span>
+                </div>
+                <div class="ui divided items" id="a_vehicleList"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== USER PROFİL MODALI ==================== -->
+<div id="profileModal" class="modal-backdrop hidden-view" onclick="handleBackdropClick(event)">
+    <div class="modal-box">
+        <div class="list-toolbar">
+            <h3 class="ui header" style="margin: 0;">
+                Profilim
+                <div class="sub header" id="profileSubtitle"></div>
+            </h3>
+            <div>
+                <button type="button" class="ui compact red button" onclick="logout()">Çıkış Yap</button>
+                <button type="button" class="ui compact basic button" onclick="closeProfileModal()">Kapat</button>
+            </div>
+        </div>
+
+        <h4 class="ui header">Kiraladığım Araçlar</h4>
+        <div id="userRentalsContainer"></div>
+    </div>
+</div>
+
+<script>
+    const STORAGE_KEY = "filodb_current_user";
+    let currentUser = null;
+    let debounceTimer = null;
+
+    // ==================== YARDIMCI FONKSİYONLAR ====================
+    function escapeHtml(str) {
+        return String(str ?? "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+    }
+
+    function escapeForOnclick(str) {
+        return String(str ?? "")
+            .replace(/\\/g, "\\\\")
+            .replace(/'/g, "\\'")
+            .replace(/"/g, "&quot;");
+    }
+
+    function getVehicleImage(brand, model) {
+        const slug = String(model || "").trim().toLowerCase().replace(/\s+/g, "-");
+        return `/images/${encodeURIComponent(slug)}.jpg`;
+    }
+
+    function getFallbackImage(brand, model) {
+        return `https://placehold.co/220x140?text=${encodeURIComponent(brand + " " + model)}`;
+    }
+
+    function getStatusBadge(status) {
+        if (status === "AVAILABLE") return { color: "green", text: "Müsait" };
+        if (status === "MAINTENANCE") return { color: "orange", text: "Bakımda" };
+        return { color: "red", text: "Kirada" };
+    }
+
+    function getRentalStatusBadge(status) {
+        if (status === "ACTIVE") return { color: "blue", text: "Aktif" };
+        if (status === "RETURNED") return { color: "grey", text: "İade Edildi" };
+        return { color: "orange", text: status || "Bilinmiyor" };
+    }
+
+    function getRentalDays() {
+        const pickup = new Date(document.getElementById("u_pickupDate").value);
+        const dropoff = new Date(document.getElementById("u_dropoffDate").value);
+        if (Number.isNaN(pickup.getTime()) || Number.isNaN(dropoff.getTime())) return 1;
+        const diffDays = Math.ceil((dropoff - pickup) / (1000 * 60 * 60 * 24));
+        return diffDays > 0 ? diffDays : 1;
+    }
+
+    function getTodayIso() {
+        const now = new Date();
+        const yyyy = now.getFullYear();
+        const mm = String(now.getMonth() + 1).padStart(2, "0");
+        const dd = String(now.getDate()).padStart(2, "0");
+        return `${yyyy}-${mm}-${dd}`;
+    }
+
+    // ==================== GÖRÜNÜM / OTURUM YÖNETİMİ ====================
+    function showView(viewId) {
+        ["loginView", "userView", "adminView"].forEach(id => {
+            document.getElementById(id).classList.toggle("hidden-view", id !== viewId);
+        });
+    }
+
+    function toggleAuthMode(isRegister) {
+        document.getElementById("loginForm").classList.toggle("hidden-view", isRegister);
+        document.getElementById("registerForm").classList.toggle("hidden-view", !isRegister);
+        document.getElementById("authTitle").childNodes[0].nodeValue = isRegister
+            ? "Yeni Hesap Oluştur"
+            : "VTYS Araç Kiralama Giriş";
+        document.getElementById("authSubtitle").textContent = isRegister
+            ? "Hesap ve müşteri bilgilerinizi girin"
+            : "Devam etmek için kullanıcı bilgilerinizi girin";
+        document.getElementById("loginError").classList.add("hidden-view");
+        document.getElementById("registerError").classList.add("hidden-view");
+        document.getElementById("registerSuccess").classList.add("hidden-view");
+    }
+
+    async function enterApp(user) {
+        currentUser = user;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(user));
+
+        if (user.role === "ADMIN") {
+            document.getElementById("adminWelcomeLabel").textContent = `Giriş: ${user.username} (ADMIN)`;
+            showView("adminView");
+            await loadFilterOptions("a_");
+            await loadAdminCategoriesForForm();
+            await loadVehicles("a_");
+        } else {
+            document.getElementById("userWelcomeLabel").textContent = user.username;
+            showView("userView");
+            await loadFilterOptions("u_");
+            await loadVehicles("u_");
+        }
+    }
+
+    function logout() {
+        currentUser = null;
+        localStorage.removeItem(STORAGE_KEY);
+        closeProfileModal();
+        document.getElementById("loginPassword").value = "";
+        document.getElementById("loginError").classList.add("hidden-view");
+        toggleAuthMode(false);
+        showView("loginView");
+    }
+
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const errorBox = document.getElementById("loginError");
+        errorBox.classList.add("hidden-view");
+
+        const username = document.getElementById("loginUsername").value.trim();
+        const password = document.getElementById("loginPassword").value;
+
+        try {
+            const res = await fetch("/api/auth/login", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ username, password })
+            });
+
+            if (!res.ok) {
+                const msg = await res.text();
+                throw new Error(msg || "Kullanıcı adı veya şifre hatalı.");
+            }
+
+            const user = await res.json();
+            await enterApp(user);
+        } catch (err) {
+            errorBox.textContent = err.message;
+            errorBox.classList.remove("hidden-view");
+        }
+    });
+
+    document.getElementById("registerForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const errorBox = document.getElementById("registerError");
+        const successBox = document.getElementById("registerSuccess");
+        errorBox.classList.add("hidden-view");
+        successBox.classList.add("hidden-view");
+
+        const payload = {
+            username: document.getElementById("regUsername").value.trim(),
+            password: document.getElementById("regPassword").value,
+            fullName: document.getElementById("regFullName").value.trim(),
+            email: document.getElementById("regEmail").value.trim(),
+            phone: document.getElementById("regPhone").value.trim(),
+            driverLicenseNo: document.getElementById("regLicenseNo").value.trim()
+        };
+
+        try {
+            const res = await fetch("/api/auth/register", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
+
+            const msg = await res.text();
+            if (!res.ok) throw new Error(msg || "Kayıt başarısız.");
+
+            successBox.textContent = "Hesap ve müşteri kaydı oluşturuldu! Şimdi giriş yapabilirsiniz.";
+            successBox.classList.remove("hidden-view");
+            document.getElementById("loginUsername").value = payload.username;
+            e.target.reset();
+        } catch (err) {
+            errorBox.textContent = err.message;
+            errorBox.classList.remove("hidden-view");
+        }
+    });
+
+    // ==================== ORTAK FİLTRE VE ARAÇ LİSTELEME ====================
+    async function loadFilterOptions(prefix) {
+        try {
+            const [catRes, brandRes] = await Promise.all([
+                fetch("/api/vehicles/categories"),
+                fetch("/api/vehicles/brands")
+            ]);
+
+            if (catRes.ok) {
+                const categories = await catRes.json();
+                const catSelect = document.getElementById(`${prefix}categoryFilter`);
+                const prev = catSelect.value;
+                catSelect.innerHTML = `<option value="">Tümü</option>` +
+                    categories.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+                catSelect.value = prev;
+            }
+
+            if (brandRes.ok) {
+                const brands = await brandRes.json();
+                const brandSelect = document.getElementById(`${prefix}brandFilter`);
+                const prev = brandSelect.value;
+                brandSelect.innerHTML = `<option value="">Tümü</option>` +
+                    brands.map(b => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join("");
+                brandSelect.value = prev;
+            }
+        } catch (err) {
+            console.error("Filtre seçenekleri yüklenemedi:", err);
+        }
+    }
+
+    function buildQueryParams(prefix) {
+        const params = new URLSearchParams();
+        const q = document.getElementById(`${prefix}searchQuery`).value.trim();
+        const category = document.getElementById(`${prefix}categoryFilter`).value;
+        const brand = document.getElementById(`${prefix}brandFilter`).value;
+        const minYear = document.getElementById(`${prefix}minYearFilter`).value;
+        const maxYear = document.getElementById(`${prefix}maxYearFilter`).value;
+        const minPrice = document.getElementById(`${prefix}minPriceFilter`).value;
+        const maxPrice = document.getElementById(`${prefix}maxPriceFilter`).value;
+        const status = document.getElementById(`${prefix}statusFilter`).value;
+        const sort = document.getElementById(`${prefix}sortFilter`).value;
+
+        if (q) params.append("q", q);
+        if (category) params.append("category", category);
+        if (brand) params.append("brand", brand);
+        if (minYear) params.append("minYear", minYear);
+        if (maxYear) params.append("maxYear", maxYear);
+        if (minPrice) params.append("minPrice", minPrice);
+        if (maxPrice) params.append("maxPrice", maxPrice);
+        if (status) params.append("status", status);
+        if (sort && sort !== "default") params.append("sort", sort);
+
+        if (prefix === "u_") {
+            const onlyAvailable = document.getElementById("u_onlyAvailable").checked;
+            const startDate = document.getElementById("u_pickupDate").value;
+            const endDate = document.getElementById("u_dropoffDate").value;
+            if (onlyAvailable) {
+                params.append("onlyAvailable", "true");
+                if (startDate) params.append("startDate", startDate);
+                if (endDate) params.append("endDate", endDate);
+            }
+        }
+
+        return params.toString();
+    }
+
+    async function loadVehicles(prefix) {
+        const query = buildQueryParams(prefix);
+        const url = query ? `/api/vehicles?${query}` : "/api/vehicles";
+        try {
+            const res = await fetch(url);
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const data = await res.json();
+            if (prefix === "a_") {
+                renderAdminVehicles(data);
+            } else {
+                renderUserVehicles(data);
+            }
+        } catch (err) {
+            console.error(err);
+            document.getElementById(`${prefix}vehicleList`).innerHTML =
+                `<div class="ui negative message"><div class="header">Bağlantı Hatası</div><p>Spring Boot API'ye ulaşılamadı (${escapeHtml(err.message)}).</p></div>`;
+        }
+    }
+
+    function bindFilterEvents(prefix) {
+        const debounced = () => {
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(() => loadVehicles(prefix), 300);
+        };
+
+        ["searchQuery", "minYearFilter", "maxYearFilter", "minPriceFilter", "maxPriceFilter"].forEach(name => {
+            document.getElementById(`${prefix}${name}`).addEventListener("input", debounced);
+        });
+
+        const immediateFields = ["categoryFilter", "brandFilter", "statusFilter", "sortFilter"];
+        if (prefix === "u_") {
+            immediateFields.push("pickupDate", "dropoffDate", "onlyAvailable");
+        }
+        immediateFields.forEach(name => {
+            document.getElementById(`${prefix}${name}`).addEventListener("change", () => loadVehicles(prefix));
+        });
+
+        document.getElementById(`${prefix}resetBtn`).addEventListener("click", () => {
+            ["searchQuery", "categoryFilter", "brandFilter", "minYearFilter", "maxYearFilter", "minPriceFilter", "maxPriceFilter", "statusFilter"].forEach(name => {
+                document.getElementById(`${prefix}${name}`).value = "";
+            });
+            document.getElementById(`${prefix}sortFilter`).value = "default";
+            if (prefix === "u_") {
+                document.getElementById("u_onlyAvailable").checked = false;
+            }
+            loadVehicles(prefix);
+        });
+    }
+
+    // ==================== USER RENDER & KİRALAMA ====================
+    function renderUserVehicles(items) {
+        const container = document.getElementById("u_vehicleList");
+        const countBadge = document.getElementById("u_resultCount");
+        const days = getRentalDays();
+
+        document.getElementById("u_rentalDaysInfo").textContent = `Kiralama süresi: ${days} gün`;
+        countBadge.textContent = `${items.length} araç`;
+
+        if (!items.length) {
+            container.innerHTML = `<div class="ui message"><div class="header">Araç bulunamadı</div><p>Seçilen filtrelere uyan araç yok.</p></div>`;
+            return;
+        }
+
+        container.innerHTML = items.map(v => {
+            const fullName = `${v.brand} ${v.model} (${v.modelYear})`;
+            const daily = Number(v.dailyPrice);
+            const total = daily * days;
+            const available = v.status === "AVAILABLE";
+            const badge = getStatusBadge(v.status);
+            const img = getVehicleImage(v.brand, v.model);
+            const fallback = getFallbackImage(v.brand, v.model);
+
+            return `
+                <div class="item">
+                    <div class="ui small image">
+                        <img src="${img}"
+                             alt="${escapeHtml(fullName)}"
+                             onerror="this.onerror=null; this.src='${fallback}';"
+                             style="object-fit: cover; height: 110px; width: 100%; border-radius: 4px;" />
+                    </div>
+                    <div class="content">
+                        <div class="header">${escapeHtml(fullName)}</div>
+                        <div class="meta">
+                            <span>${escapeHtml(v.categoryName || "Diğer")}</span>
+                            <span>•</span>
+                            <span>${v.modelYear}</span>
+                            <span>•</span>
+                            <span>${escapeHtml(v.licensePlate)}</span>
+                        </div>
+                        <div class="description">
+                            <div class="ui ${badge.color} horizontal label">${badge.text}</div>
+                        </div>
+                        <div class="extra">
+                            <div style="display: inline-block;">
+                                <span class="price-label">${daily.toLocaleString("tr-TR")} TL / gün</span>
+                                <span class="total-price-sub">${days} gün toplam: ${total.toLocaleString("tr-TR")} TL</span>
+                            </div>
+                            <button type="button"
+                                    class="ui right floated ${available ? "primary" : "disabled"} button"
+                                    ${available ? `onclick="rentVehicle(${v.vehicleId}, '${escapeForOnclick(fullName)}')"` : "disabled"}>
+                                Kirala
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }).join("");
+    }
+
+    async function rentVehicle(vehicleId, vehicleName) {
+        if (!currentUser || !currentUser.customerId) {
+            alert("Bu kullanıcıya bağlı bir müşteri kaydı bulunamadı.");
+            return;
+        }
+
+        const defaultDays = getRentalDays();
+        const input = prompt(`${vehicleName} aracını kaç gün kiralamak istiyorsunuz?`, defaultDays);
+        if (input === null) return;
+
+        const days = parseInt(input, 10);
+        if (Number.isNaN(days) || days < 1) {
+            alert("Lütfen 1 veya daha büyük geçerli bir gün sayısı girin.");
+            return;
+        }
+
+        const startDate = document.getElementById("u_pickupDate").value || getTodayIso();
+        const [year, month, day] = startDate.split("-").map(Number);
+        const endObj = new Date(year, month - 1, day + days);
+        const endDate = `${endObj.getFullYear()}-${String(endObj.getMonth() + 1).padStart(2, "0")}-${String(endObj.getDate()).padStart(2, "0")}`;
+
+        try {
+            const res = await fetch("/api/rentals", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    customerId: currentUser.customerId,
+                    vehicleId: vehicleId,
+                    startDate: startDate,
+                    endDate: endDate
+                })
+            });
+
+            if (!res.ok) throw new Error(`Kiralama başarısız (HTTP ${res.status})`);
+            const created = await res.json();
+            alert(`${vehicleName} (${days} gün: ${startDate} → ${endDate}) kiralandı! Toplam tutar: ${created.totalPrice} TL`);
+            loadVehicles("u_");
+        } catch (err) {
+            alert("Kiralama sırasında hata oluştu: " + err.message);
+        }
+    }
+
+    // ==================== USER PROFİL & İADE ====================
+    async function openProfileModal() {
+        if (!currentUser) return;
+        document.getElementById("profileSubtitle").textContent =
+            `Kullanıcı: ${currentUser.username} (Müşteri ID: ${currentUser.customerId ?? "-"})`;
+        document.getElementById("profileModal").classList.remove("hidden-view");
+        await loadUserRentals();
+    }
+
+    function closeProfileModal() {
+        document.getElementById("profileModal").classList.add("hidden-view");
+    }
+
+    function handleBackdropClick(e) {
+        if (e.target.id === "profileModal") {
+            closeProfileModal();
+        }
+    }
+
+    async function loadUserRentals() {
+        const container = document.getElementById("userRentalsContainer");
+        container.innerHTML = `<div class="ui message">Yükleniyor...</div>`;
+
+        try {
+            const res = await fetch(`/api/rentals/customer/${currentUser.customerId}`);
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const rentals = await res.json();
+
+            if (!rentals.length) {
+                container.innerHTML = `<div class="ui message">Henüz kiraladığınız bir araç yok.</div>`;
+                return;
+            }
+
+            container.innerHTML = `
+                <table class="ui celled striped table">
+                    <thead>
+                        <tr>
+                            <th>Araç</th>
+                            <th>Plaka</th>
+                            <th>Tarih Aralığı</th>
+                            <th>Toplam Tutar</th>
+                            <th>Durum</th>
+                            <th>İşlem</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${rentals.map(r => {
+                const badge = getRentalStatusBadge(r.rentalStatus);
+                const isActive = r.rentalStatus === "ACTIVE";
+                return `
+                                <tr>
+                                    <td>
+                                        <strong>${escapeHtml(r.brand)} ${escapeHtml(r.model)}</strong><br />
+                                        <small style="color:#666;">${escapeHtml(r.categoryName)}</small>
+                                    </td>
+                                    <td>${escapeHtml(r.licensePlate)}</td>
+                                    <td>${escapeHtml(r.startDate)} → ${escapeHtml(r.endDate)}</td>
+                                    <td>${Number(r.totalPrice).toLocaleString("tr-TR")} TL</td>
+                                    <td><span class="ui ${badge.color} small label">${badge.text}</span></td>
+                                    <td>
+                                        ${isActive
+                    ? `<button type="button" class="ui tiny orange button" onclick="returnRental(${r.rentalId})">İade Et</button>`
+                    : `<span style="color:#888; font-size:0.85rem;">İade: ${escapeHtml(r.returnDate || "-")}</span>`
+                }
+                                    </td>
+                                </tr>
+                            `;
+            }).join("")}
+                    </tbody>
+                </table>
+            `;
+        } catch (err) {
+            container.innerHTML = `<div class="ui negative message">Kiralamalar yüklenemedi: ${escapeHtml(err.message)}</div>`;
+        }
+    }
+
+    async function returnRental(rentalId) {
+        if (!confirm("Bu aracı iade etmek istediğinize emin misiniz?")) return;
+        try {
+            const res = await fetch(`/api/rentals/${rentalId}`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    returnDate: getTodayIso(),
+                    rentalStatus: "RETURNED"
+                })
+            });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            alert("Araç başarıyla iade edildi.");
+            await loadUserRentals();
+            await loadVehicles("u_");
+        } catch (err) {
+            alert("İade sırasında hata oluştu: " + err.message);
+        }
+    }
+
+    // ==================== ADMIN RENDER, EKLEME VE SİLME ====================
+    function toggleAddVehicleForm() {
+        document.getElementById("addVehicleForm").classList.toggle("hidden-view");
+    }
+
+    async function loadAdminCategoriesForForm() {
+        try {
+            const res = await fetch("/api/vehicles/categories-full");
+            if (!res.ok) return;
+            const cats = await res.json();
+            document.getElementById("newCategoryId").innerHTML = cats
+                .map(c => `<option value="${c.categoryId}">${escapeHtml(c.name)}</option>`)
+                .join("");
+        } catch (err) {
+            console.error("Kategori listesi yüklenemedi:", err);
+        }
+    }
+
+    document.getElementById("addVehicleForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const payload = {
+            categoryId: Number(document.getElementById("newCategoryId").value),
+            brand: document.getElementById("newBrand").value.trim(),
+            model: document.getElementById("newModel").value.trim(),
+            modelYear: Number(document.getElementById("newModelYear").value),
+            licensePlate: document.getElementById("newLicensePlate").value.trim().toUpperCase(),
+            dailyPrice: Number(document.getElementById("newDailyPrice").value),
+            status: document.getElementById("newStatus").value
+        };
+
+        try {
+            const res = await fetch("/api/vehicles", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
+            if (!res.ok) throw new Error(`Araç eklenemedi (HTTP ${res.status})`);
+            alert("Yeni araç başarıyla eklendi.");
+            e.target.reset();
+            document.getElementById("newModelYear").value = "2024";
+            await loadFilterOptions("a_");
+            await loadVehicles("a_");
+        } catch (err) {
+            alert("Hata: " + err.message);
+        }
+    });
+
+    function renderAdminVehicles(items) {
+        const container = document.getElementById("a_vehicleList");
+        document.getElementById("a_resultCount").textContent = `${items.length} araç`;
+
+        if (!items.length) {
+            container.innerHTML = `<div class="ui message"><div class="header">Araç bulunamadı</div><p>Seçilen filtrelere uyan araç yok.</p></div>`;
+            return;
+        }
+
+        container.innerHTML = items.map(v => {
+            const fullName = `${v.brand} ${v.model} (${v.modelYear})`;
+            const daily = Number(v.dailyPrice);
+            const badge = getStatusBadge(v.status);
+            const img = getVehicleImage(v.brand, v.model);
+            const fallback = getFallbackImage(v.brand, v.model);
+
+            return `
+                <div class="item">
+                    <div class="ui small image">
+                        <img src="${img}"
+                             alt="${escapeHtml(fullName)}"
+                             onerror="this.onerror=null; this.src='${fallback}';"
+                             style="object-fit: cover; height: 110px; width: 100%; border-radius: 4px;" />
+                    </div>
+                    <div class="content">
+                        <div class="header">${escapeHtml(fullName)} <span style="color:#888; font-weight:400;">#${v.vehicleId}</span></div>
+                        <div class="meta">
+                            <span>${escapeHtml(v.categoryName || "Diğer")}</span>
+                            <span>•</span>
+                            <span>${v.modelYear}</span>
+                            <span>•</span>
+                            <span>${escapeHtml(v.licensePlate)}</span>
+                        </div>
+                        <div class="description">
+                            <div class="ui ${badge.color} horizontal label">${badge.text}</div>
+                        </div>
+                        <div class="extra">
+                            <span class="price-label" style="display:inline-block;">${daily.toLocaleString("tr-TR")} TL / gün</span>
+                            <button type="button"
+                                    class="ui right floated red button"
+                                    onclick="deleteVehicle(${v.vehicleId}, '${escapeForOnclick(fullName)}')">
+                                Sil
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }).join("");
+    }
+
+    async function deleteVehicle(vehicleId, vehicleName) {
+        if (!confirm(`${vehicleName} aracını silmek istediğinize emin misiniz?`)) return;
+        try {
+            const res = await fetch(`/api/vehicles/${vehicleId}`, { method: "DELETE" });
+            if (!res.ok) {
+                const msg = await res.text();
+                throw new Error(msg || `HTTP ${res.status}`);
+            }
+            alert("Araç silindi.");
+            await loadFilterOptions("a_");
+            await loadVehicles("a_");
+        } catch (err) {
+            alert("Silme hatası: " + err.message);
+        }
+    }
+
+    // ==================== BAŞLATMA ====================
+    bindFilterEvents("u_");
+    bindFilterEvents("a_");
+
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+        try {
+            enterApp(JSON.parse(saved));
+        } catch {
+            showView("loginView");
+        }
+    } else {
+        showView("loginView");
+    }
+</script>
+</body>
+</html>
