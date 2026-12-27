@@ -107,15 +107,14 @@ public class AuthController {
 
             // 4. customers tablosuna user_id FK ile ekle
             String insertCustomerSql = "INSERT INTO customers " +
-                    "(user_id, first_name, last_name, email, phone, password_hash, driver_license_no) " +
-                    "VALUES (:userId, :firstName, :lastName, :email, :phone, :passwordHash, :licenseNo)";
+                    "(user_id, first_name, last_name, email, phone, driver_license_no) " +
+                    "VALUES (:userId, :firstName, :lastName, :email, :phone, :licenseNo)";
             MapSqlParameterSource customerParams = new MapSqlParameterSource()
                     .addValue("userId", newUserId)
                     .addValue("firstName", firstName)
                     .addValue("lastName", lastName)
                     .addValue("email", email)
                     .addValue("phone", phone)
-                    .addValue("passwordHash", password)
                     .addValue("licenseNo", licenseNo);
 
             System.out.println("\n[SQL] " + insertCustomerSql);

@@ -29,8 +29,17 @@ public class Rental {
     @Column(name = "return_date")
     private LocalDate returnDate;
 
+    @Column(name = "used_km")
+    private Integer usedKm;
+
     @Column(name = "total_price", nullable = false, precision = 10, scale = 2)
     private BigDecimal totalPrice;
+
+    @Column(name = "late_fee", nullable = false, precision = 10, scale = 2)
+    private BigDecimal lateFee = BigDecimal.ZERO;
+
+    @Column(name = "km_overage_fee", nullable = false, precision = 10, scale = 2)
+    private BigDecimal kmOverageFee = BigDecimal.ZERO;
 
     @Column(name = "rental_status", nullable = false, length = 20)
     private String rentalStatus;
@@ -47,6 +56,24 @@ public class Rental {
     public Integer getVehicleId() { return vehicleId; }
     public void setVehicleId(Integer vehicleId) { this.vehicleId = vehicleId; }
 
+    @Column(name = "pickup_location_id", nullable = false)
+    private Integer pickupLocationId;
+
+    @Column(name = "dropoff_location_id", nullable = false)
+    private Integer dropoffLocationId;
+
+    @Column(name = "package_id", nullable = false)
+    private Integer packageId;
+
+    public Integer getPickupLocationId() { return pickupLocationId; }
+    public void setPickupLocationId(Integer pickupLocationId) { this.pickupLocationId = pickupLocationId; }
+
+    public Integer getDropoffLocationId() { return dropoffLocationId; }
+    public void setDropoffLocationId(Integer dropoffLocationId) { this.dropoffLocationId = dropoffLocationId; }
+
+    public Integer getPackageId() { return packageId; }
+    public void setPackageId(Integer packageId) { this.packageId = packageId; }
+
     public LocalDate getStartDate() { return startDate; }
     public void setStartDate(LocalDate startDate) { this.startDate = startDate; }
 
@@ -56,8 +83,17 @@ public class Rental {
     public LocalDate getReturnDate() { return returnDate; }
     public void setReturnDate(LocalDate returnDate) { this.returnDate = returnDate; }
 
+    public Integer getUsedKm() { return usedKm; }
+    public void setUsedKm(Integer usedKm) { this.usedKm = usedKm; }
+
     public BigDecimal getTotalPrice() { return totalPrice; }
     public void setTotalPrice(BigDecimal totalPrice) { this.totalPrice = totalPrice; }
+
+    public BigDecimal getLateFee() { return lateFee; }
+    public void setLateFee(BigDecimal lateFee) { this.lateFee = lateFee; }
+
+    public BigDecimal getKmOverageFee() { return kmOverageFee; }
+    public void setKmOverageFee(BigDecimal kmOverageFee) { this.kmOverageFee = kmOverageFee; }
 
     public String getRentalStatus() { return rentalStatus; }
     public void setRentalStatus(String rentalStatus) { this.rentalStatus = rentalStatus; }

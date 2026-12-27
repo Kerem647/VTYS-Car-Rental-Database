@@ -14,5 +14,15 @@ public record CustomerRentalView(
         LocalDate endDate,
         LocalDate returnDate,
         BigDecimal totalPrice,
-        String rentalStatus
+        String rentalStatus,
+        String packageName,
+        String pickupLocation,
+        String dropoffLocation,
+        String invoiceNo,
+        Integer rating,
+        String reviewComment,
+        Integer packageKmLimit,
+        Integer usedKm,
+        BigDecimal lateFee,
+        BigDecimal kmOverageFee
 ) {}

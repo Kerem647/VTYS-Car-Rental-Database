@@ -26,19 +26,28 @@ public class VehicleSearchRepository {
             BigDecimal minPrice, BigDecimal maxPrice,
             String status, boolean onlyAvailable,
             LocalDate startDate, LocalDate endDate,
-            String sort) {
+            String sort, Integer locationId) {
 
         StringBuilder sql = new StringBuilder(
-                "SELECT v.*, c.name AS categoryName " +
+                "SELECT v.*, c.name AS categoryName, b.name AS brand, m.name AS model, " +
+                        "m.fuel_type, m.transmission, l.name AS locationName, ci.name AS cityName, " +
+                        "(SELECT GROUP_CONCAT(f.name ORDER BY f.name SEPARATOR '|') FROM vehicle_features vf " +
+                        " JOIN features f ON f.feature_id = vf.feature_id WHERE vf.vehicle_id = v.vehicle_id) AS featureList, " +
+                        "COALESCE(vr.review_count, 0) AS reviewCount, vr.avg_rating AS avgRating " +
                         "FROM vehicles v " +
-                        "INNER JOIN vehicle_categories c ON v.category_id = c.category_id"
+                        "INNER JOIN vehicle_categories c ON v.category_id = c.category_id " +
+                        "INNER JOIN models m ON v.model_id = m.model_id " +
+                        "INNER JOIN brands b ON m.brand_id = b.brand_id " +
+                        "INNER JOIN locations l ON v.current_location_id = l.location_id " +
+                        "INNER JOIN cities ci ON l.city_id = ci.city_id " +
+                        "LEFT JOIN vw_vehicle_ratings vr ON vr.vehicle_id = v.vehicle_id"
         );
 
         List<String> conditions = new ArrayList<>();
         MapSqlParameterSource params = new MapSqlParameterSource();
 
         if (q != null && !q.isBlank()) {
-            conditions.add("(LOWER(v.brand) LIKE :q OR LOWER(v.model) LIKE :q OR LOWER(v.license_plate) LIKE :q OR LOWER(c.name) LIKE :q)");
+            conditions.add("(LOWER(b.name) LIKE :q OR LOWER(m.name) LIKE :q OR LOWER(v.license_plate) LIKE :q OR LOWER(c.name) LIKE :q OR LOWER(l.name) LIKE :q OR LOWER(ci.name) LIKE :q)");
             params.addValue("q", "%" + q.toLowerCase() + "%");
         }
         if (category != null && !category.isBlank()) {
@@ -46,8 +55,12 @@ public class VehicleSearchRepository {
             params.addValue("category", category);
         }
         if (brand != null && !brand.isBlank()) {
-            conditions.add("v.brand = :brand");
+            conditions.add("b.name = :brand");
             params.addValue("brand", brand);
+        }
+        if (locationId != null) {
+            conditions.add("v.current_location_id = :locationId");
+            params.addValue("locationId", locationId);
         }
         if (minYear != null) {
             conditions.add("v.model_year >= :minYear");
@@ -83,12 +96,13 @@ public class VehicleSearchRepository {
         }
 
         String orderBy = switch (sort == null ? "default" : sort) {
-            case "priceAsc"  -> "v.daily_price ASC";
-            case "priceDesc" -> "v.daily_price DESC";
-            case "yearDesc"  -> "v.model_year DESC";
-            case "yearAsc"   -> "v.model_year ASC";
-            case "modelAsc"  -> "v.brand ASC, v.model ASC";
-            default          -> "v.vehicle_id ASC";
+            case "priceAsc"   -> "v.daily_price ASC";
+            case "priceDesc"  -> "v.daily_price DESC";
+            case "yearDesc"   -> "v.model_year DESC";
+            case "yearAsc"    -> "v.model_year ASC";
+            case "modelAsc"   -> "b.name ASC, m.name ASC";
+            case "ratingDesc" -> "COALESCE(vr.avg_rating, 0) DESC, COALESCE(vr.review_count, 0) DESC, v.vehicle_id ASC";
+            default           -> "v.vehicle_id ASC";
         };
         sql.append(" ORDER BY ").append(orderBy);
 
@@ -97,17 +111,87 @@ public class VehicleSearchRepository {
             System.out.println("[PARAMS] " + params.getValues());
         }
 
-        return jdbc.query(sql.toString(), params, (rs, rowNum) -> new VehicleView(
-                rs.getInt("vehicle_id"),
-                rs.getInt("category_id"),
-                rs.getString("categoryName"),
-                rs.getString("brand"),
-                rs.getString("model"),
-                rs.getInt("model_year"),
-                rs.getString("license_plate"),
-                rs.getBigDecimal("daily_price"),
-                rs.getString("status")
-        ));
+        return jdbc.query(sql.toString(), params, (rs, rowNum) -> {
+            String featureList = rs.getString("featureList");
+            List<String> features = (featureList == null || featureList.isBlank())
+                    ? List.of() : List.of(featureList.split("\\|"));
+            Object avgObj = rs.getObject("avgRating");
+            Double avgRating = avgObj == null ? null : ((Number) avgObj).doubleValue();
+            Integer reviewCount = rs.getInt("reviewCount");
+            return new VehicleView(
+                    rs.getInt("vehicle_id"),
+                    rs.getInt("category_id"),
+                    rs.getString("categoryName"),
+                    rs.getString("brand"),
+                    rs.getString("model"),
+                    rs.getInt("model_year"),
+                    rs.getString("license_plate"),
+                    rs.getBigDecimal("daily_price"),
+                    rs.getString("status"),
+                    rs.getString("fuel_type"),
+                    rs.getString("transmission"),
+                    rs.getInt("current_location_id"),
+                    rs.getString("locationName"),
+                    rs.getString("cityName"),
+                    features,
+                    avgRating,
+                    reviewCount
+            );
+        });
+    }
+
+    /** En iyi değerlendirme puanına sahip ilk N aracı döndürür (varsayılan 4). */
+    public List<VehicleView> findTopRatedVehicles(int limit) {
+        int safeLimit = Math.max(1, Math.min(limit, 20));
+        String sql = "SELECT v.*, c.name AS categoryName, b.name AS brand, m.name AS model, " +
+                "m.fuel_type, m.transmission, l.name AS locationName, ci.name AS cityName, " +
+                "(SELECT GROUP_CONCAT(f.name ORDER BY f.name SEPARATOR '|') FROM vehicle_features vf " +
+                " JOIN features f ON f.feature_id = vf.feature_id WHERE vf.vehicle_id = v.vehicle_id) AS featureList, " +
+                "COALESCE(vr.review_count, 0) AS reviewCount, vr.avg_rating AS avgRating " +
+                "FROM vehicles v " +
+                "INNER JOIN vehicle_categories c ON v.category_id = c.category_id " +
+                "INNER JOIN models m ON v.model_id = m.model_id " +
+                "INNER JOIN brands b ON m.brand_id = b.brand_id " +
+                "INNER JOIN locations l ON v.current_location_id = l.location_id " +
+                "INNER JOIN cities ci ON l.city_id = ci.city_id " +
+                "LEFT JOIN vw_vehicle_ratings vr ON vr.vehicle_id = v.vehicle_id " +
+                "ORDER BY COALESCE(vr.avg_rating, 0) DESC, " +
+                "         COALESCE(vr.review_count, 0) DESC, " +
+                "         (CASE WHEN v.status = 'AVAILABLE' THEN 0 ELSE 1 END) ASC, " +
+                "         v.vehicle_id ASC " +
+                "LIMIT :limit";
+
+        MapSqlParameterSource params = new MapSqlParameterSource("limit", safeLimit);
+        System.out.println("\n[SQL] " + sql);
+        System.out.println("[PARAMS] " + params.getValues());
+
+        return jdbc.query(sql, params, (rs, rowNum) -> {
+            String featureList = rs.getString("featureList");
+            List<String> features = (featureList == null || featureList.isBlank())
+                    ? List.of() : List.of(featureList.split("\\|"));
+            Object avgObj = rs.getObject("avgRating");
+            Double avgRating = avgObj == null ? null : ((Number) avgObj).doubleValue();
+            Integer reviewCount = rs.getInt("reviewCount");
+            return new VehicleView(
+                    rs.getInt("vehicle_id"),
+                    rs.getInt("category_id"),
+                    rs.getString("categoryName"),
+                    rs.getString("brand"),
+                    rs.getString("model"),
+                    rs.getInt("model_year"),
+                    rs.getString("license_plate"),
+                    rs.getBigDecimal("daily_price"),
+                    rs.getString("status"),
+                    rs.getString("fuel_type"),
+                    rs.getString("transmission"),
+                    rs.getInt("current_location_id"),
+                    rs.getString("locationName"),
+                    rs.getString("cityName"),
+                    features,
+                    avgRating,
+                    reviewCount
+            );
+        });
     }
     public List<CategoryOption> findAllCategoriesWithId() {
         String sql = "SELECT category_id, name FROM vehicle_categories ORDER BY name ASC";
@@ -135,5 +219,29 @@ public class VehicleSearchRepository {
         System.out.println("[PARAMS] " + params.getValues());
         Integer result = jdbc.queryForObject(sql, params, Integer.class);
         return result != null && result == 1;
+    }
+
+    /** Marka + model adından model_id bulur; yoksa brands/models tablolarına ekler. */
+    public Integer resolveModelId(String brandName, String modelName) {
+        String brand = brandName.trim();
+        String model = modelName.trim();
+        MapSqlParameterSource p = new MapSqlParameterSource()
+                .addValue("brand", brand).addValue("model", model);
+
+        jdbc.update("INSERT IGNORE INTO brands (name) VALUES (:brand)", p);
+        jdbc.update("INSERT IGNORE INTO models (brand_id, name) " +
+                "SELECT brand_id, :model FROM brands WHERE name = :brand", p);
+        return jdbc.queryForObject(
+                "SELECT m.model_id FROM models m JOIN brands b ON b.brand_id = m.brand_id " +
+                        "WHERE b.name = :brand AND m.name = :model", p, Integer.class);
+    }
+
+    public boolean locationExists(Integer locationId) {
+        Integer count = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM locations WHERE location_id = :id",
+                new MapSqlParameterSource("id", locationId),
+                Integer.class
+        );
+        return count != null && count > 0;
     }
 }
